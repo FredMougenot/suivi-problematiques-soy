@@ -17,7 +17,7 @@ import {
   exporterCsv, exporterCsvGroupe,
 } from './logic';
 import {
-  construirePivot, toutesLesCles, noeudParCle, AXES_DEFAUT,
+  construirePivot, toutesLesCles, noeudParCle, AXES_DEFAUT, exporterCsvPivot,
 } from './pivot';
 import GrillePivot from './components/GrillePivot';
 import FiltreNomenclature from './components/FiltreNomenclature';
@@ -412,10 +412,18 @@ export default function InventaireNetrackPage() {
   }
 
   function handleExport() {
-    const rien = vue === 'produit' ? !groupes.length : !filtrees.length;
+    const rien = vue === 'produit'
+      ? !groupes.length
+      : vue === 'arbre' ? !pivot.length : !filtrees.length;
     if (rien) { addToast('Rien à exporter', 'error'); return; }
     try {
-      if (vue === 'produit') {
+      if (vue === 'arbre') {
+        // Le fichier reprend la grille : un total par produit, ses lots
+        // en dessous. Exporter les lignes a plat perdrait les totaux que
+        // l'ecran affiche, qui sont justement ce qu'on vient y chercher.
+        const n = exporterCsvPivot(pivot, colonnes);
+        addToast(n + ' lignes exportées ✓', 'success');
+      } else if (vue === 'produit') {
         exporterCsvGroupe(groupes);
         addToast(groupes.length + ' produits exportés ✓', 'success');
       } else {

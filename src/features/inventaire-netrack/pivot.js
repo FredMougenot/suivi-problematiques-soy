@@ -23,7 +23,7 @@
  * les LIGNES (5 658), pas les lots (624).
  */
 
-import { nombre, niveauExpiration } from './logic';
+import { nombre, niveauExpiration, telecharger, echapper, horodatage, LIBELLES } from './logic';
 
 export const SANS_CATEGORIE = '(sans catégorie)';
 
@@ -246,6 +246,75 @@ export function construirePivot(lignes, axes, tri, rangs) {
  * Colonnes de la grille. Plus de champ `niveaux` : chaque colonne sait
  * s'agreger a tous les niveaux, c'est le principe meme du pivot.
  */
+/**
+ * Export CSV calque sur la grille : chaque noeud donne une ligne, dans
+ * l'ordre affiche. Un produit apparait donc en TOTAL, suivi de ses lots.
+ *
+ * L'arbre est parcouru ENTIEREMENT, sans tenir compte des chevrons ouverts
+ * ou fermes a l'ecran : un fichier partiel selon l'etat de depliage serait
+ * un piege — deux exports du meme ecran ne contiendraient pas la meme chose.
+ *
+ * La colonne « Niveau » porte le libelle de l'axe du noeud (Produit, Lot…) :
+ * elle reste juste si la hierarchie change un jour.
+ */
+export function exporterCsvPivot(pivot, colonnes) {
+  const brutes = colonnes || [];
+  const entetes = ['Niveau']
+    .concat(COLONNES_PIVOT.map((c) => c.libelle))
+    .concat(brutes.map((c) => LIBELLES[c] || c));
+  const sortie = [];
+  const vide = brutes.map(() => '');
+
+  /** Les 11 colonnes agregees de l'ecran, pour un noeud donne. */
+  const agregees = (n) => COLONNES_PIVOT.map((c) => {
+    if (c.cle === 'libelle') return n.libelle;
+    // Champs texte : la LISTE COMPLETE, pas le « 3 PO » de l'ecran qui n'a
+    // de sens qu'avec son infobulle. Un tableur doit pouvoir filtrer dessus.
+    if (c.texte) {
+      const s = n.distincts && n.distincts[c.texte];
+      return s && s.size ? [...s].join(' | ') : '';
+    }
+    const v = n[c.cle];
+    return v === null || v === undefined ? '' : v;
+  });
+
+  const ecrire = (cellules) => sortie.push(cellules.map(echapper).join(';'));
+
+  const parcourir = (noeuds) => {
+    for (const n of noeuds) {
+      const niveau = (AXES[n.axe] && AXES[n.axe].libelle) || n.axe || '';
+      const feuille = !n.enfants || !n.enfants.length;
+
+      if (!feuille) {
+        // Ligne de TOTAL : les colonnes brutes n'ont pas de valeur unique a
+        // ce niveau, les remplir donnerait une donnee fausse.
+        ecrire([niveau].concat(agregees(n)).concat(vide));
+        parcourir(n.enfants);
+        continue;
+      }
+
+      // Feuille : une ligne de DETAIL par ligne d'inventaire, avec tous les
+      // champs bruts. C'est ce que fournissait l'ancien export a plat.
+      const detail = (n.lignes && n.lignes.length) ? n.lignes : [null];
+      for (const l of detail) {
+        ecrire([niveau].concat(agregees(n)).concat(
+          brutes.map((c) => {
+            if (!l) return '';
+            const v = l[c];
+            return v === null || v === undefined ? '' : v;
+          }),
+        ));
+      }
+    }
+  };
+
+  parcourir(pivot || []);
+
+  const contenu = [entetes.map(echapper).join(';')].concat(sortie).join('\r\n');
+  telecharger(contenu, 'inventaire-netrack-grille-' + horodatage() + '.csv');
+  return sortie.length;
+}
+
 export const COLONNES_PIVOT = [
   { cle: 'libelle', libelle: 'Regroupement' },
   { cle: 'trax_code', libelle: 'TRAXcode', texte: 'trax_code' },

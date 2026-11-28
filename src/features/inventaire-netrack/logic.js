@@ -849,7 +849,7 @@ export function couvertureRegles(lignes) {
 
 // ───── Export ─────
 
-function telecharger(contenu, nom) {
+export function telecharger(contenu, nom) {
   const blob = new Blob(['\ufeff' + contenu], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -858,8 +858,8 @@ function telecharger(contenu, nom) {
   URL.revokeObjectURL(a.href);
 }
 
-const echapper = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-const horodatage = () => new Date().toISOString().slice(0, 10);
+export const echapper = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+export const horodatage = () => new Date().toISOString().slice(0, 10);
 
 /** CSV point-virgule + BOM, pour ouverture directe dans Excel FR. */
 export function exporterCsv(lignes, colonnes) {
